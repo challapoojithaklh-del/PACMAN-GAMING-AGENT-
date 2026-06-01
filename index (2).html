@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PACMAN AI Agent – Computational Foundations for AI</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+:root {
+  --yellow:#FFD700; --blue:#1a1aff; --dark:#07071a;
+  --cyan:#00eeff; --red:#ff3030; --pink:#ff69b4;
+  --orange:#ff9900; --green:#00ff88; --grey:#555;
+  --wall:#0d0d8a; --bg:#07071a;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--dark);font-family:'Share Tech Mono',monospace;color:white;min-height:100vh;overflow-x:hidden;}
+
+/* BACKGROUND GRID */
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(26,26,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(26,26,255,0.04) 1px,transparent 1px);
+  background-size:32px 32px;pointer-events:none;z-index:0;}
+
+.container{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:12px;}
+
+/* HEADER */
+header{text-align:center;margin-bottom:16px;}
+header h1{font-family:'Press Start 2P',monospace;font-size:14px;color:var(--yellow);
+  text-shadow:0 0 20px var(--yellow),0 0 40px rgba(255,215,0,0.3);line-height:2;letter-spacing:2px;}
+header p{font-size:11px;color:var(--grey);margin-top:6px;letter-spacing:3px;text-transform:uppercase;}
+
+/* MODE TABS */
+.mode-tabs{display:flex;justify-content:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.tab-btn{font-family:'Press Start 2P',monospace;font-size:8px;padding:10px 18px;
+  border:2px solid var(--grey);background:transparent;color:var(--grey);cursor:pointer;
+  border-radius:3px;transition:all 0.2s;letter-spacing:1px;}
+.tab-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.tab-btn.active{border-color:var(--yellow);color:var(--yellow);background:rgba(255,215,0,0.08);
+  box-shadow:0 0 15px rgba(255,215,0,0.2);}
+
+/* MAIN LAYOUT */
+.main-layout{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start;}
+.left-panel,.right-panel{display:flex;flex-direction:column;gap:10px;}
+
+/* PANELS */
+.panel{background:rgba(0,0,20,0.8);border:1px solid rgba(26,26,255,0.3);border-radius:6px;padding:12px;
+  box-shadow:0 0 20px rgba(26,26,255,0.1);}
+.panel-title{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--cyan);
+  letter-spacing:2px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(0,238,255,0.2);}
+
+/* GAME CANVAS AREA */
+.game-area{position:relative;}
+#gameCanvas{display:block;border:2px solid var(--blue);border-radius:4px;
+  box-shadow:0 0 40px rgba(26,26,255,0.5),0 0 80px rgba(26,26,255,0.2);}
+
+/* RACE CANVASES */
+.race-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.race-cell{position:relative;}
+.race-cell canvas{width:100%;border:2px solid var(--grey);border-radius:3px;display:block;}
+.race-cell.winner canvas{border-color:var(--yellow);box-shadow:0 0 20px var(--yellow);}
+.race-label{font-family:'Press Start 2P',monospace;font-size:7px;text-align:center;
+  padding:4px;border-radius:2px;margin-top:4px;}
+
+/* ALGO CONTROLS */
+.algo-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px;}
+.algo-btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 12px;
+  border:2px solid var(--grey);background:transparent;color:var(--grey);cursor:pointer;
+  border-radius:3px;transition:all 0.2s;}
+.algo-btn:hover,.algo-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,238,255,0.08);}
+.restart-btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 14px;
+  border:2px solid var(--red);background:transparent;color:var(--red);cursor:pointer;
+  border-radius:3px;transition:all 0.2s;}
+.restart-btn:hover{background:var(--red);color:white;}
+
+/* STATS */
+.stat-row{display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:11px;}
+.stat-label{color:var(--grey);}
+.stat-value{color:var(--yellow);font-weight:bold;}
+.stat-value.green{color:var(--green);}
+.stat-value.red{color:var(--red);}
+.stat-value.cyan{color:var(--cyan);}
+
+/* AI DECISION LOG */
+#decision-log{max-height:220px;overflow-y:auto;font-size:10px;line-height:1.8;}
+#decision-log::-webkit-scrollbar{width:3px;}
+#decision-log::-webkit-scrollbar-track{background:#111;}
+#decision-log::-webkit-scrollbar-thumb{background:var(--blue);}
+.log-entry{padding:3px 6px;border-left:2px solid var(--grey);margin-bottom:4px;color:#aaa;}
+.log-entry.danger{border-color:var(--red);color:var(--red);}
+.log-entry.food{border-color:var(--green);color:var(--green);}
+.log-entry.power{border-color:var(--yellow);color:var(--yellow);}
+.log-entry.algo{border-color:var(--cyan);color:var(--cyan);}
+.log-entry.win{border-color:var(--green);color:var(--green);font-weight:bold;}
+
+/* ALGO COMPARISON BAR */
+.algo-bar-wrap{margin:6px 0;}
+.algo-bar-label{display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px;}
+.algo-bar-label span:first-child{color:var(--grey);}
+.algo-bar-label span:last-child{color:var(--yellow);}
+.algo-bar-bg{background:rgba(255,255,255,0.05);border-radius:2px;height:6px;overflow:hidden;}
+.algo-bar-fill{height:100%;border-radius:2px;transition:width 0.5s ease;}
+
+/* MANUAL MODE */
+.dpad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);
+  gap:4px;margin:10px auto;width:fit-content;}
+.dpad-btn{font-size:14px;background:rgba(26,26,255,0.2);border:1px solid rgba(26,26,255,0.4);
+  color:white;cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;
+  transition:all 0.1s;user-select:none;}
+.dpad-btn:active,.dpad-btn.pressed{background:var(--blue);box-shadow:0 0 10px var(--blue);}
+.dpad-center{background:transparent;border:none;cursor:default;}
+
+/* OVERLAY */
+#overlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.88);
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:4px;z-index:10;}
+#overlay.show{display:flex;}
+#overlay-title{font-family:'Press Start 2P',monospace;font-size:20px;text-shadow:0 0 20px currentColor;}
+#overlay-score{font-size:13px;color:#aaa;}
+
+/* MANUAL INDICATOR */
+.mode-indicator{text-align:center;font-family:'Press Start 2P',monospace;font-size:8px;
+  padding:6px;border-radius:3px;margin-top:6px;}
+.mode-indicator.manual{color:var(--yellow);border:1px solid var(--yellow);background:rgba(255,215,0,0.08);}
+.mode-indicator.ai{color:var(--cyan);border:1px solid var(--cyan);background:rgba(0,238,255,0.08);}
+
+/* RACE SCORES */
+.race-scores{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+.race-score-item{text-align:center;padding:6px;border-radius:3px;border:1px solid rgba(255,255,255,0.1);}
+.race-score-item .rs-name{font-size:9px;color:var(--grey);margin-bottom:3px;}
+.race-score-item .rs-val{font-family:'Press Start 2P',monospace;font-size:10px;}
+
+@media(max-width:900px){
+  .main-layout{grid-template-columns:1fr;justify-items:center;}
+  .left-panel,.right-panel{width:100%;max-width:500px;}
+  #gameCanvas{max-width:100%;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>PACMAN AI AGENT</h1>
+    
+  </header>
+
+  <div class="mode-tabs">
+    <button class="tab-btn active" onclick="setMode('ai')">🤖 AI Mode</button>
+    <button class="tab-btn" onclick="setMode('manual')">🎮 Manual vs AI</button>
+    <button class="tab-btn" onclick="setMode('race')">🏁 Algorithm Race</button>
+  </div>
+
+  <div class="main-layout">
+    <!-- LEFT PANEL -->
+    <div class="left-panel">
+
+      <div class="panel">
+        <div class="panel-title">📊 Live Stats</div>
+        <div class="stat-row"><span class="stat-label">Score</span><span class="stat-value" id="stat-score">0</span></div>
+        <div class="stat-row"><span class="stat-label">Lives</span><span class="stat-value red" id="stat-lives">♥ ♥ ♥</span></div>
+        <div class="stat-row"><span class="stat-label">Algorithm</span><span class="stat-value cyan" id="stat-algo">A*</span></div>
+        <div class="stat-row"><span class="stat-label">Status</span><span class="stat-value green" id="stat-status">HUNTING</span></div>
+        <div class="stat-row"><span class="stat-label">Nodes Explored</span><span class="stat-value" id="stat-nodes">0</span></div>
+        <div class="stat-row"><span class="stat-label">Path Length</span><span class="stat-value" id="stat-path">0</span></div>
+        <div class="stat-row"><span class="stat-label">Food Left</span><span class="stat-value" id="stat-food">0</span></div>
+        <div class="stat-row"><span class="stat-label">Ghost Distance</span><span class="stat-value" id="stat-gdist">0</span></div>
+      </div>
+
+      <div class="panel" id="algo-compare-panel">
+        <div class="panel-title">⚡ Algorithm Comparison</div>
+        <div id="algo-bars"></div>
+      </div>
+
+      <div class="panel" id="manual-controls-panel" style="display:none;">
+        <div class="panel-title">🎮 Your Controls</div>
+        <div class="dpad">
+          <div></div>
+          <button class="dpad-btn" id="btn-up" onmousedown="manualDir(-1,0)" ontouchstart="manualDir(-1,0)">▲</button>
+          <div></div>
+          <button class="dpad-btn" id="btn-left" onmousedown="manualDir(0,-1)" ontouchstart="manualDir(0,-1)">◄</button>
+          <div class="dpad-center"></div>
+          <button class="dpad-btn" id="btn-right" onmousedown="manualDir(0,1)" ontouchstart="manualDir(0,1)">►</button>
+          <div></div>
+          <button class="dpad-btn" id="btn-down" onmousedown="manualDir(1,0)" ontouchstart="manualDir(1,0)">▼</button>
+          <div></div>
+        </div>
+        <p style="font-size:10px;color:var(--grey);text-align:center;">Or use Arrow Keys</p>
+        <div class="mode-indicator manual" id="manual-indicator">MANUAL MODE</div>
+      </div>
+
+    </div>
+
+    <!-- CENTER: GAME -->
+    <div class="game-area">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- RACE MODE -->
+      <div id="race-container" style="display:none;">
+        <div class="race-grid">
+          <div class="race-cell" id="race-cell-0"><canvas id="rc0"></canvas><div class="race-label" style="color:#00eeff">A* Search</div></div>
+          <div class="race-cell" id="race-cell-1"><canvas id="rc1"></canvas><div class="race-label" style="color:#00ff88">BFS</div></div>
+          <div class="race-cell" id="race-cell-2"><canvas id="rc2"></canvas><div class="race-label" style="color:#ff9900">DFS</div></div>
+          <div class="race-cell" id="race-cell-3"><canvas id="rc3"></canvas><div class="race-label" style="color:#ff69b4">UCS</div></div>
+        </div>
+        <div class="race-scores" id="race-scores"></div>
+      </div>
+
+      <div id="overlay">
+        <div id="overlay-title">GAME OVER</div>
+        <div id="overlay-score"></div>
+        <button class="restart-btn" onclick="restartGame()">↺ RESTART</button>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px;" id="algo-controls">
+        <button class="algo-btn active" id="btn-astar" onclick="switchAlgo('ASTAR')">A*</button>
+        <button class="algo-btn" id="btn-bfs" onclick="switchAlgo('BFS')">BFS</button>
+        <button class="algo-btn" id="btn-dfs" onclick="switchAlgo('DFS')">DFS</button>
+        <button class="algo-btn" id="btn-ucs" onclick="switchAlgo('UCS')">UCS</button>
+        <button class="restart-btn" onclick="restartGame()">↺</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="panel">
+        <div class="panel-title">🧠 AI Decision Log</div>
+        <div id="decision-log"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">📖 Module Info</div>
+        <div id="module-info" style="font-size:10px;line-height:1.8;color:#aaa;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════
+const CELL=30, COLS=19, ROWS=15;
+const COLORS={wall:'#0d0d8a',dark:'#07071a',food:'#ffffff',pellet:'#FFD700',
+  yellow:'#FFD700',cyan:'#00eeff',red:'#ff3030',pink:'#ff69b4',orange:'#ff9900',green:'#00ff88'};
+
+const MAZE_T=[
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,1],
+  [1,3,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,3,1],
+  [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,2,1],
+  [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+  [1,1,1,1,2,1,1,1,0,0,0,1,1,1,2,1,1,1,1],
+  [1,1,1,1,2,1,0,0,0,0,0,0,0,1,2,1,1,1,1],
+  [0,0,0,0,2,0,0,1,1,1,1,1,0,0,2,0,0,0,0],
+  [1,1,1,1,2,1,0,1,0,0,0,1,0,1,2,1,1,1,1],
+  [1,1,1,1,2,1,0,0,0,0,0,0,0,1,2,1,1,1,1],
+  [1,2,2,2,2,2,2,2,2,0,2,2,2,2,2,2,2,2,1],
+  [1,3,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,3,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+
+const GHOST_COLORS=['#ff3030','#ff69b4','#00eeff','#ff9900'];
+const ALGO_COLORS={ASTAR:'#00eeff',BFS:'#00ff88',DFS:'#ff9900',UCS:'#ff69b4'};
+const MODULE_INFO={
+  ASTAR:`<b style="color:#00eeff">A* Search (Module 2)</b><br>Uses f(n) = g(n) + h(n)<br>g = cost so far<br>h = Manhattan distance<br>Optimal + Complete ✅`,
+  BFS:`<b style="color:#00ff88">BFS (Module 2)</b><br>Explores level by level<br>Guaranteed shortest path<br>High memory usage<br>Complete ✅ Optimal ✅`,
+  DFS:`<b style="color:#ff9900">DFS (Module 2)</b><br>Explores deep paths first<br>Low memory usage<br>Not always optimal<br>Complete ✅ Optimal ❌`,
+  UCS:`<b style="color:#ff69b4">UCS (Module 2)</b><br>Expands lowest cost node<br>Like BFS with cost<br>Optimal with varied costs<br>Complete ✅ Optimal ✅`,
+  Minimax:`<b style="color:#ff3030">Minimax (Module 4)</b><br>Ghost avoidance activated<br>Pacman = maximizer<br>Ghost = minimizer<br>Depth = 2 lookahead`
+};
+
+// ═══════════════════════════════════════
+//  MAIN CANVAS SETUP
+// ═══════════════════════════════════════
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+canvas.width=COLS*CELL; canvas.height=ROWS*CELL;
+
+// ═══════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════
+let grid,pacman,ghosts,score,lives,frightened,frightenedTimer;
+let pathToFollow,visitedRecent,currentAlgo,gameOver,youWin,tick;
+let nodesExplored=0, pathLength=0;
+let currentMode='ai';
+let manualDir_={r:0,c:0}, manualMode=false, aiTakeover=false;
+let algoStats={ASTAR:{nodes:0,score:0},BFS:{nodes:0,score:0},DFS:{nodes:0,score:0},UCS:{nodes:0,score:0}};
+
+// ═══════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════
+function nbrs(r,c,g=grid){
+  return [[-1,0],[1,0],[0,-1],[0,1]]
+    .map(([dr,dc])=>[r+dr,c+dc])
+    .filter(([nr,nc])=>nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&g[nr][nc]!==1);
+}
+function dist(r1,c1,r2,c2){return Math.abs(r1-r2)+Math.abs(c1-c2);}
+function countNodes(fn,sr,sc,gr,gc){let n=0;fn(sr,sc,gr,gc,()=>n++);return n;}
+
+// ═══════════════════════════════════════
+//  MODULE 2: SEARCH (with node counter)
+// ═══════════════════════════════════════
+function bfs(sr,sc,gr,gc){
+  const q=[[sr,sc,[[sr,sc]]]],vis=new Set([`${sr},${sc}`]);let n=0;
+  while(q.length){
+    const[r,c,p]=q.shift();n++;
+    if(r===gr&&c===gc){nodesExplored=n;return p;}
+    for(const[nr,nc]of nbrs(r,c)){const k=`${nr},${nc}`;if(!vis.has(k)){vis.add(k);q.push([nr,nc,[...p,[nr,nc]]]);}}
+  }
+  nodesExplored=n;return[];
+}
+function dfs(sr,sc,gr,gc){
+  const s=[[sr,sc,[[sr,sc]]]],vis=new Set([`${sr},${sc}`]);let n=0;
+  while(s.length){
+    const[r,c,p]=s.pop();n++;
+    if(r===gr&&c===gc){nodesExplored=n;return p;}
+    for(const[nr,nc]of nbrs(r,c)){const k=`${nr},${nc}`;if(!vis.has(k)){vis.add(k);s.push([nr,nc,[...p,[nr,nc]]]);}}
+  }
+  nodesExplored=n;return[];
+}
+function ucs(sr,sc,gr,gc){
+  const h=[[0,sr,sc,[[sr,sc]]]],vis=new Map();let n=0;
+  while(h.length){
+    h.sort((a,b)=>a[0]-b[0]);
+    const[cost,r,c,p]=h.shift();const k=`${r},${c}`;
+    if(vis.has(k))continue;vis.set(k,cost);n++;
+    if(r===gr&&c===gc){nodesExplored=n;return p;}
+    for(const[nr,nc]of nbrs(r,c)){if(!vis.has(`${nr},${nc}`))h.push([cost+1,nr,nc,[...p,[nr,nc]]]);}
+  }
+  nodesExplored=n;return[];
+}
+function astar(sr,sc,gr,gc){
+  const h=[[dist(sr,sc,gr,gc),0,sr,sc,[[sr,sc]]]],vis=new Map();let n=0;
+  while(h.length){
+    h.sort((a,b)=>a[0]-b[0]);
+    const[,cost,r,c,p]=h.shift();const k=`${r},${c}`;
+    if(vis.has(k))continue;vis.set(k,cost);n++;
+    if(r===gr&&c===gc){nodesExplored=n;return p;}
+    for(const[nr,nc]of nbrs(r,c)){if(!vis.has(`${nr},${nc}`)){const nc2=cost+1;h.push([nc2+dist(nr,nc,gr,gc),nc2,nr,nc,[...p,[nr,nc]]]);}}
+  }
+  nodesExplored=n;return[];
+}
+
+function runAlgo(algo,sr,sc,gr,gc){
+  if(algo==='BFS')return bfs(sr,sc,gr,gc);
+  if(algo==='DFS')return dfs(sr,sc,gr,gc);
+  if(algo==='UCS')return ucs(sr,sc,gr,gc);
+  return astar(sr,sc,gr,gc);
+}
+
+// ═══════════════════════════════════════
+//  MODULE 3: CSP
+// ═══════════════════════════════════════
+function cspMoves(r,c){
+  let m=nbrs(r,c).filter(([nr,nc])=>!visitedRecent.some(([vr,vc])=>vr===nr&&vc===nc));
+  return m.length?m:nbrs(r,c);
+}
+
+// ═══════════════════════════════════════
+//  MODULE 4: MINIMAX
+// ═══════════════════════════════════════
+function minimax(pr,pc,gr,gc,depth,max){
+  if(depth===0||( pr===gr&&pc===gc))return dist(pr,pc,gr,gc);
+  if(max){let b=-Infinity;for(const[nr,nc]of nbrs(pr,pc))b=Math.max(b,minimax(nr,nc,gr,gc,depth-1,false));return b;}
+  else{let b=Infinity;for(const[nr,nc]of nbrs(gr,gc))b=Math.min(b,minimax(pr,pc,nr,nc,depth-1,true));return b;}
+}
+function bestMinimax(pr,pc,gr,gc){
+  let bv=-Infinity,bm=[pr,pc];
+  for(const[nr,nc]of nbrs(pr,pc)){const v=minimax(nr,nc,gr,gc,2,false);if(v>bv){bv=v;bm=[nr,nc];}}
+  return bm;
+}
+
+// ═══════════════════════════════════════
+//  MODULE 5: PROBABILISTIC GHOST
+// ═══════════════════════════════════════
+function ghostStep(g,fr){
+  const m=nbrs(g.r,g.c);if(!m.length)return;
+  if(Math.random()<0.8){
+    m.sort((a,b)=>fr?dist(b[0],b[1],pacman.r,pacman.c)-dist(a[0],a[1],pacman.r,pacman.c)
+                    :dist(a[0],a[1],pacman.r,pacman.c)-dist(b[0],b[1],pacman.r,pacman.c));
+    [g.r,g.c]=m[0];
+  } else [g.r,g.c]=m[Math.floor(Math.random()*m.length)];
+}
+
+// ═══════════════════════════════════════
+//  NEAREST FOOD
+// ═══════════════════════════════════════
+function nearestFood(g=grid,pr=pacman.r,pc=pacman.c){
+  const q=[[pr,pc]],vis=new Set([`${pr},${pc}`]);
+  while(q.length){const[r,c]=q.shift();if(g[r][c]===2||g[r][c]===3)return[r,c];
+    for(const[nr,nc]of nbrs(r,c,g)){const k=`${nr},${nc}`;if(!vis.has(k)){vis.add(k);q.push([nr,nc]);}}}
+  return null;
+}
+
+// ═══════════════════════════════════════
+//  DECISION LOG
+// ═══════════════════════════════════════
+function log(msg,type=''){
+  const d=document.getElementById('decision-log');
+  const e=document.createElement('div');
+  e.className='log-entry '+(type||'');
+  e.textContent='['+String(tick).padStart(3,'0')+'] '+msg;
+  d.insertBefore(e,d.firstChild);
+  while(d.children.length>40)d.removeChild(d.lastChild);
+}
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+function initGame(){
+  grid=MAZE_T.map(r=>[...r]);
+  pacman={r:12,c:9,mouth:true};
+  ghosts=[{r:9,c:8},{r:9,c:9},{r:9,c:10},{r:10,c:9}].map((p,i)=>({...p,color:GHOST_COLORS[i]}));
+  score=0;lives=3;frightened=false;frightenedTimer=0;
+  pathToFollow=[];visitedRecent=[];
+  gameOver=false;youWin=false;tick=0;
+  nodesExplored=0;pathLength=0;
+  manualDir_={r:0,c:0};aiTakeover=false;
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('decision-log').innerHTML='';
+  updateHUD('HUNTING');
+  updateAlgoBars();
+  updateModuleInfo(currentAlgo);
+}
+
+// ═══════════════════════════════════════
+//  MODULE 6: INTEGRATED AI PIPELINE
+// ═══════════════════════════════════════
+function stepAI(){
+  if(gameOver||youWin)return;
+  tick++;
+  pacman.mouth=tick%4<2;
+  if(frightenedTimer>0){frightenedTimer--;frightened=frightenedTimer>0;}
+
+  const food=nearestFood();
+  if(!food){youWin=true;showOverlay(true);log('All food eaten! Victory!','win');return;}
+
+  const ng=ghosts.reduce((a,b)=>dist(a.r,a.c,pacman.r,pacman.c)<dist(b.r,b.c,pacman.r,pacman.c)?a:b);
+  const gd=dist(ng.r,ng.c,pacman.r,pacman.c);
+  let algoLabel=currentAlgo;
+
+  // MANUAL MODE: player controls, AI assists when in danger
+  if(currentMode==='manual'){
+    const{r:dr,c:dc}=manualDir_;
+    const nr=pacman.r+dr,nc=pacman.c+dc;
+    if(gd<=3&&!frightened){
+      aiTakeover=true;
+      const[mr,mc]=bestMinimax(pacman.r,pacman.c,ng.r,ng.c);
+      pacman.r=mr;pacman.c=mc;
+      algoLabel='AI TAKEOVER';
+      log('⚠️ Ghost nearby! AI taking over!','danger');
+    } else {
+      aiTakeover=false;
+      if(dr!==0||dc!==0){
+        if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&grid[nr][nc]!==1){pacman.r=nr;pacman.c=nc;}
+      }
+      algoLabel='MANUAL';
+    }
+    manualDir_={r:0,c:0};
+    document.getElementById('manual-indicator').textContent=aiTakeover?'AI TAKEOVER! 🤖':'MANUAL MODE 🎮';
+    document.getElementById('manual-indicator').className='mode-indicator '+(aiTakeover?'ai':'manual');
+  } else {
+    // FULL AI MODE
+    if(gd<=4&&!frightened){
+      const[mr,mc]=bestMinimax(pacman.r,pacman.c,ng.r,ng.c);
+      visitedRecent.push([pacman.r,pacman.c]);if(visitedRecent.length>5)visitedRecent.shift();
+      pacman.r=mr;pacman.c=mc;pathToFollow=[];
+      algoLabel='Minimax';
+      if(tick%5===0)log(`Ghost ${gd} cells away — Minimax escape!`,'danger');
+      updateModuleInfo('Minimax');
+    } else {
+      const[gr2,gc2]=food;
+      if(!pathToFollow.length||pathToFollow[pathToFollow.length-1][0]!==gr2||pathToFollow[pathToFollow.length-1][1]!==gc2){
+        pathToFollow=runAlgo(currentAlgo,pacman.r,pacman.c,gr2,gc2);
+        pathLength=pathToFollow.length;
+        algoStats[currentAlgo].nodes=nodesExplored;
+        if(tick%8===0)log(`${currentAlgo}: path=${pathLength} nodes=${nodesExplored}`,'algo');
+        updateModuleInfo(currentAlgo);
+      }
+      if(pathToFollow.length>1){
+        const[nr,nc]=pathToFollow[1];
+        const vm=cspMoves(pacman.r,pacman.c);
+        if(vm.some(([vr,vc])=>vr===nr&&vc===nc)){
+          visitedRecent.push([pacman.r,pacman.c]);if(visitedRecent.length>5)visitedRecent.shift();
+          pacman.r=nr;pacman.c=nc;pathToFollow.shift();
+        } else pathToFollow=[];
+      }
+    }
+  }
+
+  // EAT
+  const cv=grid[pacman.r][pacman.c];
+  if(cv===2){grid[pacman.r][pacman.c]=0;score+=10;algoStats[currentAlgo].score=score;}
+  else if(cv===3){grid[pacman.r][pacman.c]=0;score+=50;frightened=true;frightenedTimer=45;log('Power pellet! Ghosts frightened!','power');}
+
+  // GHOST MOVE
+  ghosts.forEach(g=>ghostStep(g,frightened));
+
+  // COLLISION
+  ghosts.forEach(g=>{
+    if(g.r===pacman.r&&g.c===pacman.c){
+      if(frightened){g.r=9;g.c=9;score+=200;log('Ghost eaten! +200','food');}
+      else{lives--;log(`Life lost! ${lives} remaining`,'danger');
+        pacman.r=12;pacman.c=9;pathToFollow=[];visitedRecent=[];
+        if(lives<=0){gameOver=true;showOverlay(false);}
+      }
+    }
+  });
+
+  const foodLeft=grid.flat().filter(v=>v===2||v===3).length;
+  updateHUD(algoLabel,gd,foodLeft);
+  updateAlgoBars();
+}
+
+// ═══════════════════════════════════════
+//  DRAW MAIN CANVAS
+// ═══════════════════════════════════════
+function drawMaze(c2,g=grid){
+  c2.fillStyle='#07071a';c2.fillRect(0,0,canvas.width,canvas.height);
+  for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){
+    const x=cc*CELL,y=r*CELL,v=g[r][cc];
+    if(v===1){c2.fillStyle='#1a1aff';c2.fillRect(x,y,CELL,CELL);
+      c2.fillStyle='#0a0a99';c2.fillRect(x+2,y+2,CELL-4,CELL-4);}
+    else{c2.fillStyle='#07071a';c2.fillRect(x,y,CELL,CELL);
+      if(v===2){c2.fillStyle='white';c2.beginPath();c2.arc(x+CELL/2,y+CELL/2,3,0,Math.PI*2);c2.fill();}
+      else if(v===3){c2.fillStyle='#FFD700';c2.shadowColor='#FFD700';c2.shadowBlur=12;
+        c2.beginPath();c2.arc(x+CELL/2,y+CELL/2,7,0,Math.PI*2);c2.fill();c2.shadowBlur=0;}}
+  }
+}
+function drawPacman(c2,r,cc,mouth){
+  const x=cc*CELL+CELL/2,y=r*CELL+CELL/2;
+  c2.fillStyle='#FFD700';c2.shadowColor='#FFD700';c2.shadowBlur=15;
+  c2.beginPath();
+  if(mouth){c2.arc(x,y,CELL/2-3,0.3,Math.PI*1.7);c2.lineTo(x,y);}
+  else c2.arc(x,y,CELL/2-3,0,Math.PI*2);
+  c2.fill();c2.shadowBlur=0;
+}
+function drawGhost(c2,r,cc,color,fr){
+  const x=cc*CELL+CELL/2,y=r*CELL+CELL/2;
+  const col=fr?'#5555ff':color;
+  c2.fillStyle=col;c2.shadowColor=col;c2.shadowBlur=8;
+  c2.beginPath();c2.arc(x,y-3,CELL/2-4,Math.PI,0);
+  c2.lineTo(x+CELL/2-4,y+CELL/2-4);
+  const w=CELL-8,base=y+CELL/2-4,left=x-CELL/2+4;
+  for(let i=0;i<3;i++)c2.quadraticCurveTo(left+w/3*i+w/6,base-5,left+w/3*(i+1),base);
+  c2.closePath();c2.fill();c2.shadowBlur=0;
+  c2.fillStyle='white';
+  c2.beginPath();c2.arc(x-5,y-5,3,0,Math.PI*2);c2.fill();
+  c2.beginPath();c2.arc(x+5,y-5,3,0,Math.PI*2);c2.fill();
+  c2.fillStyle='#0000bb';
+  c2.beginPath();c2.arc(x-4,y-5,1.5,0,Math.PI*2);c2.fill();
+  c2.beginPath();c2.arc(x+6,y-5,1.5,0,Math.PI*2);c2.fill();
+}
+
+function draw(){
+  drawMaze(ctx);
+  // path preview
+  for(let i=1;i<Math.min(pathToFollow.length,8);i++){
+    const[pr,pc]=pathToFollow[i];
+    ctx.fillStyle=`rgba(0,238,255,${0.2-i*0.02})`;
+    ctx.fillRect(pc*CELL+6,pr*CELL+6,CELL-12,CELL-12);
+  }
+  drawPacman(ctx,pacman.r,pacman.c,pacman.mouth);
+  ghosts.forEach(g=>drawGhost(ctx,g.r,g.c,g.color,frightened));
+  // manual mode: highlight danger zone
+  if(currentMode==='manual'){
+    ghosts.forEach(g=>{
+      if(dist(g.r,g.c,pacman.r,pacman.c)<=4){
+        ctx.strokeStyle='rgba(255,48,48,0.3)';ctx.lineWidth=2;
+        ctx.strokeRect(g.c*CELL-CELL*2,g.r*CELL-CELL*2,CELL*5,CELL*5);
+      }
+    });
+  }
+}
+
+// ═══════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════
+function updateHUD(algo,gd=0,fl=0){
+  document.getElementById('stat-score').textContent=score;
+  document.getElementById('stat-lives').textContent='♥ '.repeat(Math.max(0,lives)).trim()||'💀';
+  document.getElementById('stat-algo').textContent=algo||currentAlgo;
+  document.getElementById('stat-nodes').textContent=nodesExplored;
+  document.getElementById('stat-path').textContent=pathLength;
+  document.getElementById('stat-food').textContent=fl;
+  document.getElementById('stat-gdist').textContent=gd;
+  const st=document.getElementById('stat-status');
+  if(frightened){st.textContent='POWER!';st.className='stat-value green';}
+  else if(gd<=4){st.textContent='DANGER!';st.className='stat-value red';}
+  else{st.textContent='HUNTING';st.className='stat-value cyan';}
+}
+function updateAlgoBars(){
+  const maxNodes=Math.max(1,...Object.values(algoStats).map(s=>s.nodes));
+  const html=Object.entries(algoStats).map(([k,v])=>`
+    <div class="algo-bar-wrap">
+      <div class="algo-bar-label"><span>${k}</span><span>${v.nodes} nodes</span></div>
+      <div class="algo-bar-bg"><div class="algo-bar-fill" style="width:${(v.nodes/maxNodes*100).toFixed(1)}%;background:${ALGO_COLORS[k]}"></div></div>
+    </div>`).join('');
+  document.getElementById('algo-bars').innerHTML=html;
+}
+function updateModuleInfo(algo){
+  document.getElementById('module-info').innerHTML=MODULE_INFO[algo]||MODULE_INFO.ASTAR;
+}
+function showOverlay(win){
+  const ov=document.getElementById('overlay');
+  document.getElementById('overlay-title').textContent=win?'YOU WIN! 🎉':'GAME OVER';
+  document.getElementById('overlay-title').style.color=win?'var(--green)':'var(--red)';
+  document.getElementById('overlay-score').textContent=`Score: ${score}`;
+  ov.classList.add('show');
+}
+
+// ═══════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════
+function switchAlgo(a){
+  currentAlgo=a;pathToFollow=[];
+  document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('active'));
+  const map={ASTAR:'btn-astar',BFS:'btn-bfs',DFS:'btn-dfs',UCS:'btn-ucs'};
+  if(map[a])document.getElementById(map[a]).classList.add('active');
+  updateModuleInfo(a);
+  log(`Switched to ${a}`,'algo');
+}
+function restartGame(){initGame();}
+function manualDir(r,c){manualDir_={r,c};}
+
+document.addEventListener('keydown',e=>{
+  if(currentMode!=='manual')return;
+  if(e.key==='ArrowUp')manualDir(-1,0);
+  else if(e.key==='ArrowDown')manualDir(1,0);
+  else if(e.key==='ArrowLeft')manualDir(0,-1);
+  else if(e.key==='ArrowRight')manualDir(0,1);
+});
+
+// ═══════════════════════════════════════
+//  MODE SWITCHING
+// ═══════════════════════════════════════
+function setMode(mode){
+  currentMode=mode;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const mc=document.getElementById('manual-controls-panel');
+  const rc=document.getElementById('race-container');
+  const gc=document.getElementById('gameCanvas');
+  const ac=document.getElementById('algo-controls');
+  const ap=document.getElementById('algo-compare-panel');
+
+  mc.style.display=mode==='manual'?'block':'none';
+  rc.style.display=mode==='race'?'block':'none';
+  gc.style.display=mode==='race'?'none':'block';
+  ac.style.display=mode==='race'?'none':'flex';
+  ap.style.display=mode==='race'?'none':'block';
+
+  if(mode==='race'){startRace();}
+  else{stopRace();initGame();}
+}
+
+// ═══════════════════════════════════════
+//  ALGORITHM RACE MODE
+// ═══════════════════════════════════════
+const RACE_ALGOS=['ASTAR','BFS','DFS','UCS'];
+const RACE_COLORS={ASTAR:'#00eeff',BFS:'#00ff88',DFS:'#ff9900',UCS:'#ff69b4'};
+let raceStates=[], raceInterval=null, raceFinished=false;
+
+const RCELL=20;
+const raceCanvases=RACE_ALGOS.map((_,i)=>{
+  const c=document.getElementById(`rc${i}`);
+  c.width=COLS*RCELL; c.height=ROWS*RCELL;
+  return c;
+});
+
+function makeRaceState(algo){
+  return{
+    grid:MAZE_T.map(r=>[...r]),
+    pacman:{r:12,c:9,mouth:true},
+    ghosts:[{r:9,c:8},{r:9,c:9},{r:9,c:10},{r:10,c:9}].map((p,i)=>({...p,color:GHOST_COLORS[i]})),
+    score:0,lives:3,frightened:false,frightenedTimer:0,
+    pathToFollow:[],visitedRecent:[],
+    algo,tick:0,done:false,won:false,nodes:0,
+  };
+}
+
+function stepRace(s){
+  if(s.done)return;
+  s.tick++;s.pacman.mouth=s.tick%4<2;
+  if(s.frightenedTimer>0){s.frightenedTimer--;s.frightened=s.frightenedTimer>0;}
+
+  const food=nearestFoodRace(s);
+  if(!food){s.done=true;s.won=true;return;}
+
+  const ng=s.ghosts.reduce((a,b)=>dist(a.r,a.c,s.pacman.r,s.pacman.c)<dist(b.r,b.c,s.pacman.r,s.pacman.c)?a:b);
+  const gd=dist(ng.r,ng.c,s.pacman.r,s.pacman.c);
+
+  if(gd<=4&&!s.frightened){
+    const[mr,mc]=bestMinimaxRace(s,ng);
+    s.visitedRecent.push([s.pacman.r,s.pacman.c]);if(s.visitedRecent.length>5)s.visitedRecent.shift();
+    s.pacman.r=mr;s.pacman.c=mc;s.pathToFollow=[];
+  } else {
+    const[gr,gc]=food;
+    if(!s.pathToFollow.length||s.pathToFollow[s.pathToFollow.length-1][0]!==gr||s.pathToFollow[s.pathToFollow.length-1][1]!==gc){
+      s.pathToFollow=runAlgoRace(s.algo,s,gr,gc);
+    }
+    if(s.pathToFollow.length>1){
+      const[nr,nc]=s.pathToFollow[1];
+      const vm=cspRace(s);
+      if(vm.some(([vr,vc])=>vr===nr&&vc===nc)){
+        s.visitedRecent.push([s.pacman.r,s.pacman.c]);if(s.visitedRecent.length>5)s.visitedRecent.shift();
+        s.pacman.r=nr;s.pacman.c=nc;s.pathToFollow.shift();
+      } else s.pathToFollow=[];
+    }
+  }
+
+  const cv=s.grid[s.pacman.r][s.pacman.c];
+  if(cv===2){s.grid[s.pacman.r][s.pacman.c]=0;s.score+=10;}
+  else if(cv===3){s.grid[s.pacman.r][s.pacman.c]=0;s.score+=50;s.frightened=true;s.frightenedTimer=45;}
+
+  s.ghosts.forEach(g=>{
+    const m=nbrs(g.r,g.c,s.grid);if(!m.length)return;
+    if(Math.random()<0.8){
+      m.sort((a,b)=>s.frightened?dist(b[0],b[1],s.pacman.r,s.pacman.c)-dist(a[0],a[1],s.pacman.r,s.pacman.c)
+                               :dist(a[0],a[1],s.pacman.r,s.pacman.c)-dist(b[0],b[1],s.pacman.r,s.pacman.c));
+      [g.r,g.c]=m[0];
+    } else [g.r,g.c]=m[Math.floor(Math.random()*m.length)];
+  });
+
+  s.ghosts.forEach(g=>{
+    if(g.r===s.pacman.r&&g.c===s.pacman.c){
+      if(s.frightened){g.r=9;g.c=9;s.score+=200;}
+      else{s.lives--;s.pacman.r=12;s.pacman.c=9;s.pathToFollow=[];if(s.lives<=0){s.done=true;}}
+    }
+  });
+}
+
+function nearestFoodRace(s){
+  const q=[[s.pacman.r,s.pacman.c]],vis=new Set([`${s.pacman.r},${s.pacman.c}`]);
+  while(q.length){const[r,c]=q.shift();if(s.grid[r][c]===2||s.grid[r][c]===3)return[r,c];
+    for(const[nr,nc]of nbrs(r,c,s.grid)){const k=`${nr},${nc}`;if(!vis.has(k)){vis.add(k);q.push([nr,nc]);}}}
+  return null;
+}
+function cspRace(s){
+  let m=nbrs(s.pacman.r,s.pacman.c,s.grid).filter(([nr,nc])=>!s.visitedRecent.some(([vr,vc])=>vr===nr&&vc===nc));
+  return m.length?m:nbrs(s.pacman.r,s.pacman.c,s.grid);
+}
+function bestMinimaxRace(s,ng){
+  let bv=-Infinity,bm=[s.pacman.r,s.pacman.c];
+  for(const[nr,nc]of nbrs(s.pacman.r,s.pacman.c,s.grid)){
+    // simplified minimax for race (depth 1)
+    const v=dist(nr,nc,ng.r,ng.c);
+    if(v>bv){bv=v;bm=[nr,nc];}
+  }
+  return bm;
+}
+function runAlgoRace(algo,s,gr,gc){
+  // Use grid from state
+  const savedGrid=grid; grid=s.grid;
+  let p;
+  if(algo==='BFS')p=bfs(s.pacman.r,s.pacman.c,gr,gc);
+  else if(algo==='DFS')p=dfs(s.pacman.r,s.pacman.c,gr,gc);
+  else if(algo==='UCS')p=ucs(s.pacman.r,s.pacman.c,gr,gc);
+  else p=astar(s.pacman.r,s.pacman.c,gr,gc);
+  grid=savedGrid;
+  s.nodes+=nodesExplored;
+  return p;
+}
+
+function drawRace(s,c2,color){
+  const sz=RCELL;
+  c2.fillStyle='#07071a';c2.fillRect(0,0,COLS*sz,ROWS*sz);
+  for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){
+    const x=cc*sz,y=r*sz,v=s.grid[r][cc];
+    if(v===1){c2.fillStyle='#1a1aff';c2.fillRect(x,y,sz,sz);c2.fillStyle='#0a0a99';c2.fillRect(x+1,y+1,sz-2,sz-2);}
+    else{c2.fillStyle='#07071a';c2.fillRect(x,y,sz,sz);
+      if(v===2){c2.fillStyle='white';c2.beginPath();c2.arc(x+sz/2,y+sz/2,2,0,Math.PI*2);c2.fill();}
+      else if(v===3){c2.fillStyle='#FFD700';c2.beginPath();c2.arc(x+sz/2,y+sz/2,4,0,Math.PI*2);c2.fill();}}
+  }
+  // pacman
+  const px=s.pacman.c*sz+sz/2,py=s.pacman.r*sz+sz/2;
+  c2.fillStyle=color;c2.beginPath();
+  if(s.pacman.mouth){c2.arc(px,py,sz/2-2,0.3,Math.PI*1.7);c2.lineTo(px,py);}
+  else c2.arc(px,py,sz/2-2,0,Math.PI*2);
+  c2.fill();
+  s.ghosts.forEach(g=>{
+    const gx=g.c*sz+sz/2,gy=g.r*sz+sz/2;
+    c2.fillStyle=s.frightened?'#5555ff':g.color;
+    c2.beginPath();c2.arc(gx,gy,sz/2-3,0,Math.PI*2);c2.fill();
+  });
+  if(s.done){
+    c2.fillStyle=s.won?'rgba(0,255,136,0.85)':'rgba(255,48,48,0.85)';
+    c2.fillRect(0,ROWS*sz/2-20,COLS*sz,40);
+    c2.fillStyle='black';c2.font='bold 14px monospace';c2.textAlign='center';
+    c2.fillText(s.won?'🏆 WINNER!':'GAME OVER',COLS*sz/2,ROWS*sz/2+5);
+  }
+}
+
+function updateRaceScores(){
+  const html=raceStates.map((s,i)=>`
+    <div class="race-score-item">
+      <div class="rs-name" style="color:${RACE_COLORS[s.algo]}">${s.algo}</div>
+      <div class="rs-val" style="color:${RACE_COLORS[s.algo]}">${s.score}</div>
+    </div>`).join('');
+  document.getElementById('race-scores').innerHTML=html;
+}
+
+function startRace(){
+  stopRace();
+  raceStates=RACE_ALGOS.map(makeRaceState);
+  raceFinished=false;
+  raceInterval=setInterval(()=>{
+    raceStates.forEach(stepRace);
+    raceStates.forEach((s,i)=>drawRace(s,raceCanvases[i].getContext('2d'),RACE_COLORS[s.algo]));
+    updateRaceScores();
+    if(!raceFinished&&raceStates.some(s=>s.won)){
+      raceFinished=true;
+      const winner=raceStates.find(s=>s.won);
+      log(`🏆 ${winner.algo} wins the race with score ${winner.score}!`,'win');
+    }
+  },120);
+}
+function stopRace(){if(raceInterval){clearInterval(raceInterval);raceInterval=null;}}
+
+// ═══════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════
+currentAlgo='ASTAR';
+initGame();
+updateModuleInfo('ASTAR');
+
+function loop(){
+  if(currentMode!=='race'){stepAI();draw();}
+  setTimeout(()=>requestAnimationFrame(loop),120);
+}
+loop();
+</script>
+</body>
+</html>
